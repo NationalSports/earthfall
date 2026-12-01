@@ -284,3 +284,8 @@ The Halo-style multiplayer in section 12 is a separate mode: players against pla
 - Street dressing (`src/citydress.js`): kit buildings record themselves (`kitcity.blds`) and get striped awnings, lit vending machines (on GLOW), piles of trash bags, window air-conditioners and iron fire escapes on brick/arch buildings of 4+ floors. All hashed from position; merged into six meshes.
 - Weathering on kit walls (`weather()` in glb.js): soot and rain streaks and grime under each floor line, from world position.
 - Testing note: SwiftShader screenshots at 960×540 often come back partly black now that the frame is heavier; capture at 640×360. `__f.kitCores(n)` lists building cores (position, facing, size) for aiming test cameras at facades.
+
+## Swarm crowds (Recast / Detour crowd)
+- Pathfinding already used Recast navmesh routes (`nav.js`, since earlier work). Now ground bugs also move as a Detour crowd on the same navmesh (`nav.crowd(max)`, `crowdAgent`/`dropAgent` in game.js, up to 180 agents): they route round buildings, steer round each other and spread out instead of stacking. Bosses, hives, the Strider, flyers, troopers and idle patrols keep their own movement.
+- Each bug's crowd target is refreshed about twice a second or when its target moves more than 2.5 m. Anything else that moves a bug (leaps, brute charges, knockback, collisions) is noticed and the agent is teleported to match. A bug whose target can't be reached on the navmesh three times in a row drops out of the crowd and uses the old steering.
+- What a bug does after moving (spit, bite, chew defences, hit the core) is now one function, `enemyAct`, shared by both kinds of movement.

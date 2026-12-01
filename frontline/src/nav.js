@@ -1,7 +1,7 @@
 // Frontline pathfinding (recast-navigation): a navigation mesh is baked for each mission from the terrain and every
 // solid box (buildings, wrecks, rocks, the ship hull), and creatures and squadmates ask it for a route when the
 // straight line to where they want to go is blocked.
-import { init, NavMeshQuery } from 'recast-navigation';
+import { init, NavMeshQuery, Crowd } from 'recast-navigation';
 import { generateTiledNavMesh } from 'recast-navigation/generators';
 
 let ready = null;
@@ -23,5 +23,7 @@ export async function buildNav(H, solids, half, floorAt, opt) {
   return {
     // the corners of a route from (ax, az) to (bx, bz), or null
     route(ax, az, bx, bz) { const r = query.computePath({ x: ax, y: H(ax, az), z: az }, { x: bx, y: H(bx, bz), z: bz }, { halfExtents: ext, maxPathPolys: 384 }); if (!r.success || !r.path || r.path.length < 2) return null; return r.path.map(p => [p.x, p.z]); },
-    ms: performance.now() - t0 };
+    ms: performance.now() - t0,
+    // Detour crowd on the same navmesh: agents steer around buildings and each other, spreading out instead of stacking
+    crowd(max) { return new Crowd(res.navMesh, { maxAgents: max, maxAgentRadius: 2.5 }); } };
 }

@@ -58,7 +58,7 @@ export function createLensRain(renderer) {
   const fieldRT = new THREE.WebGLRenderTarget(64, 64, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
   const U = { uTime: { value: 0 }, uWet: { value: 0 }, uAspect: { value: 1 }, uTexel: { value: new THREE.Vector2() } };
   const quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FIELD, depthTest: false, depthWrite: false }));
-  const pass = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tField: { value: fieldRT.texture }, uAmount: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: COMPOSITE });
+  const pass = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tField: { value: null }, uAmount: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: COMPOSITE });
   pass.uniforms.tField.value = fieldRT.texture; // ShaderPass copies its uniforms and drops render-target textures, so set it after
   pass.enabled = false;
   let wet = 0, phase = 0; const size = new THREE.Vector2();
