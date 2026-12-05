@@ -1,18 +1,29 @@
 // Frontline sound: synthesized in the browser, with recorded CC0 Kenney sounds (footsteps, blasts, impacts, lasers, engines) layered on top.
 // Layered weapon shots, explosions with debris, swarm voices, footsteps, a jump pack, wind, and music that follows the fight.
 export function createAudio() {
-  let ac = null, master, comp, wet, dry, musicBus, sfxBus, noiseBuf = null, lx = 0, lz = 0, lyaw = 0, muted = false, musicOn = true;
+  let ac = null, master, comp, wet, dry, musicBus, sfxBus, muffle = null, echoIn = null, noiseBuf = null, lx = 0, lz = 0, lyaw = 0, muted = false, musicOn = true;
   const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function ctx() { if (ac) return ac; try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
     comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2; master = ac.createGain(); master.gain.value = 0.8; comp.connect(master); master.connect(ac.destination);
-    sfxBus = ac.createGain(); musicBus = ac.createGain(); musicBus.gain.value = 0.5; dry = ac.createGain(); dry.connect(comp); sfxBus.connect(dry); musicBus.connect(comp);
+    sfxBus = ac.createGain(); musicBus = ac.createGain(); musicBus.gain.value = 0.5; dry = ac.createGain(); dry.connect(comp); musicBus.connect(comp);
+    // muffle: everything you hear passes a low-pass that a close blast slams shut for a moment (shell shock)
+    muffle = ac.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.Q.value = 0.5; sfxBus.connect(muffle); muffle.connect(dry);
+    // city echo: three dull slap-backs off the buildings (no feedback), fed by a send from each sound
+    echoIn = ac.createGain(); const eLp = ac.createBiquadFilter(); eLp.type = 'lowpass'; eLp.frequency.value = 2200; echoIn.connect(eLp);
+    for (const [t, gv] of [[0.095, 0.32], [0.17, 0.22], [0.29, 0.13], [0.43, 0.07]]) { const d = ac.createDelay(1); d.delayTime.value = t; const gg = ac.createGain(); gg.gain.value = gv; eLp.connect(d); d.connect(gg); gg.connect(muffle); }
     // a generated room: decaying noise makes a believable outdoor slap-back and tail
     const len = Math.floor(ac.sampleRate * 1.9), ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const t = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * (i < 900 ? i / 900 : 1) * (1 + (i % 4410 < 60 ? 1.5 : 0)); } }
-    const conv = ac.createConvolver(); conv.buffer = ir; wet = ac.createGain(); wet.gain.value = 0.22; sfxBus.connect(conv); conv.connect(wet); wet.connect(comp);
+    const conv = ac.createConvolver(); conv.buffer = ir; wet = ac.createGain(); wet.gain.value = 0.22; muffle.connect(conv); conv.connect(wet); wet.connect(comp);
     const n = ac.sampleRate * 2; noiseBuf = ac.createBuffer(1, n, ac.sampleRate); const ch = noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1; return ac; }
   // where a sound sits: quieter with distance, panned left or right of where you are looking
-  function place(pos) { const a = ac, g = a.createGain(); let vol = 1, pan = 0; if (pos) { const dx = pos.x - lx, dz = pos.z - lz, d = Math.hypot(dx, dz); vol = 1 / (1 + Math.pow(d / 22, 2)); const rx = Math.cos(lyaw) * dx - Math.sin(lyaw) * dz; pan = clamp(rx / (d + 6), -0.9, 0.9); }
-    g.gain.value = vol; if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus); return g; }
+  // Far sounds also lose their highs (air soaks them up) and arrive late (sound travels 343 m/s), so a distant
+  // blast flashes first and booms a beat after; every sound sends a little to the city echo, far ones more.
+  function place(pos) { const a = ac, g = a.createGain(); let vol = 1, pan = 0, d = 0; if (pos) { const dx = pos.x - lx, dz = pos.z - lz; d = Math.hypot(dx, dz); vol = 1 / (1 + Math.pow(d / 22, 2)); const rx = Math.cos(lyaw) * dx - Math.sin(lyaw) * dz; pan = clamp(rx / (d + 6), -0.9, 0.9); }
+    g.gain.value = vol; let node = g;
+    if (d > 12) { const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = clamp(22000 / (1 + d / 18), 900, 20000); node.connect(lp); node = lp; }
+    if (d > 35) { const dl = a.createDelay(2); dl.delayTime.value = Math.min(1.8, d / 343); node.connect(dl); node = dl; }
+    if (a.createStereoPanner) { const p = a.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(sfxBus); } else node.connect(sfxBus);
+    const es = a.createGain(); es.gain.value = 0.35 + Math.min(0.9, d / 60); node.connect(es); es.connect(echoIn); return g; }
   function noise(out, o) { const a = ac, t = a.currentTime + (o.at || 0), s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = o.rate || 1; const f = a.createBiquadFilter(); f.type = o.type || 'lowpass'; f.frequency.setValueAtTime(o.f, t); if (o.f1) f.frequency.exponentialRampToValueAtTime(Math.max(30, o.f1), t + o.d); f.Q.value = o.q || 0.7;
     const g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.g, t + (o.a || 0.002)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 1.5); s.stop(t + o.d + 0.05); }
   function tone(out, o) { const a = ac, t = a.currentTime + (o.at || 0), os = a.createOscillator(), g = a.createGain(); os.type = o.type || 'sine'; os.frequency.setValueAtTime(o.f, t); if (o.f1) os.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), t + o.d);
@@ -34,6 +45,10 @@ export function createAudio() {
     reload: play(out => { noise(out, { type: 'bandpass', f: 2600, q: 3, d: 0.04, g: 0.25 }); noise(out, { type: 'bandpass', f: 1600, q: 3, d: 0.05, g: 0.3, at: 0.22 }); tone(out, { f: 900, f1: 500, d: 0.04, g: 0.1, at: 0.24, type: 'square' }); }),
     empty: play(out => noise(out, { type: 'bandpass', f: 3000, q: 4, d: 0.03, g: 0.2 })),
     // ---- explosions: sub thump, roar, and bits of debris raining down
+    // a close blast: hearing drops to a dull thud for a second and a high ring fades out
+    deafen: k => { if (muted || !ctx() || ac.state !== 'running' || !muffle) return; const t = ac.currentTime, f = muffle.frequency; f.cancelScheduledValues(t); f.setValueAtTime(Math.max(380, 1400 - k * 1000), t); f.exponentialRampToValueAtTime(20000, t + 1.2 + k * 1.8);
+      const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 3600 + Math.random() * 600; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045 * k, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8 + k * 1.6); o.connect(g); g.connect(dry); o.start(t); o.stop(t + 3.6); },
+    rumble: play(out => { noise(out, { f: 260, f1: 60, d: 2.6, g: 0.55, a: 0.06 }); tone(out, { f: 48, f1: 30, d: 2.2, g: 0.5, a: 0.05 }); for (let i = 0; i < 9; i++) noise(out, { type: 'bandpass', f: rnd(1800, 4200), q: 6, d: 0.03, g: rnd(0.04, 0.1), at: rnd(0.35, 1.6) }); }),
     boom: play(out => { rec(out, 'boom', { g: 0.9, rate: rnd(0.7, 0.9) }); rec(out, 'lowboom', { g: 0.8 }); tone(out, { f: 140, f1: 28, d: 0.9, g: 1.0 }); noise(out, { f: 900, f1: 80, d: 1.1, g: 0.9 }); noise(out, { type: 'highpass', f: 2500, d: 0.12, g: 0.6 }); for (let i = 0; i < 9; i++) noise(out, { type: 'bandpass', f: rnd(1200, 4200), q: 6, d: 0.03, g: rnd(0.05, 0.16), at: rnd(0.15, 1.1) }); }),
     thud: play(out => { rec(out, 'clang', { g: 0.45, rate: 0.8 }); tone(out, { f: 90, f1: 40, d: 0.25, g: 0.6 }); noise(out, { f: 500, f1: 100, d: 0.22, g: 0.3 }); }),
     // ---- the swarm
