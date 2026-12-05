@@ -295,3 +295,8 @@ The Halo-style multiplayer in section 12 is a separate mode: players against pla
 - Sound (`src/audio.js`): every sound now loses its highs with distance and, beyond 35 m, arrives late (343 m/s), so far blasts flash before they boom. A city echo (four dull slap-backs off the buildings) is fed from every sound, far ones more. Big blasts add a long rumble and debris patter; a close blast muffles everything for a second or two with a fading ear-ring (`SFX.deafen`).
 - Lens rain: much lighter (fewer, smaller beads; less bending; capped strength), and a "Rain on camera" switch on the briefing's Graphics row (saved in localStorage `frontline-lensrain`).
 - Test hook: `__f.boomAt(x, z, r, seconds)`.
+
+## Real gunshots
+- Guns now play real recordings from the CC0 "Free Firearm Sound Library" (OpenGameArt; recorded by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney; credit not required but given here): rifle = AR-15, machine gun = AK-47, shotgun = Mossberg and Nova, marksman = Savage 10 .300 Blackout and Tikka, turret = SKS, and the AR-15 mid-distance recording for any shot over 55 m away. A light synthetic low thump sits under each for weight; the old synthetic guns remain as a fallback if a file is missing.
+- `tools/cutshots.py <recording.wav> <out-prefix> <count> [seconds]` finds the shots in a long field recording and cuts each to a short mono MP3 in `public/assets/sfx/gun-*.mp3`.
+- Explosions and bug sounds are unchanged (Kenney CC0 + synthesis); the free "150 Combat Sound Effects" pack turned out to hold the same Kenney blasts plus arcade sounds, so it wasn't used.
