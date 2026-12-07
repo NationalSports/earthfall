@@ -300,3 +300,15 @@ The Halo-style multiplayer in section 12 is a separate mode: players against pla
 - Guns now play real recordings from the CC0 "Free Firearm Sound Library" (OpenGameArt; recorded by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney; credit not required but given here): rifle = AR-15, machine gun = AK-47, shotgun = Mossberg and Nova, marksman = Savage 10 .300 Blackout and Tikka, turret = SKS, and the AR-15 mid-distance recording for any shot over 55 m away. A light synthetic low thump sits under each for weight; the old synthetic guns remain as a fallback if a file is missing.
 - `tools/cutshots.py <recording.wav> <out-prefix> <count> [seconds]` finds the shots in a long field recording and cuts each to a short mono MP3 in `public/assets/sfx/gun-*.mp3`.
 - Explosions and bug sounds are unchanged (Kenney CC0 + synthesis); the free "150 Combat Sound Effects" pack turned out to hold the same Kenney blasts plus arcade sounds, so it wasn't used.
+
+## Soldier movement (momentum, stride matching, foot planting)
+- Momentum (game.js, player block): `player.vx/vz` is real velocity. It speeds up at 21 m/s², brakes at 26, reverses at 32 and steers at 12 in the air. Walls cancel the speed you hit them with. Footsteps and `player.moving` follow the actual ground speed.
+- poseBody (glb.js) for every rifle soldier (player, allies, troopers):
+  - `calibrate()` measures each walk cycle once from the feet: its ground speed, its direction (Walk_Left actually travels right), and where its left foot lands.
+  - All cycles run off one shared stride clock (`U.phase`). The gap to the real speed is split between quicker steps (cadence ≤1.5×) and longer strides (stride warping ≤1.6×, hips ride lower).
+  - Legs swing up to 0.6 rad toward the travel direction while the chest counter-turns to stay on the aim. Leftover angle is blended in with side-steps; backward travel uses the back-pedal cycle.
+  - Standing still, the feet stay planted while he turns, until 0.8 rad of twist, then he steps round.
+  - The whole body leans into acceleration and turns. A landing dips the knees (more after longer falls).
+  - Foot IK onto `s.ground` (H plus rooftops for the player): the hips drop to the lower foot.
+  - The rifle trails quick turns and changes of pace.
+- Limits: the Mixamo clips are slow (run ≈1.9 m/s, sprint ≈2.8) against game speeds of 6.2 and 9.5, so some foot slide remains at full speed. Mixamo's free "Rifle 8-Way Locomotion" pack (real strafes, diagonals, start/stop, turn-in-place, faster runs) is the next step. Download it with your Adobe login, as FBX for Unity, with skin.
